@@ -1,5 +1,6 @@
 import java.util.Properties
 import org.gradle.testing.jacoco.tasks.JacocoReport
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
@@ -133,25 +134,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-        // Something in the dependency graph resolves a Kotlin compiler newer than
-        // the declared kotlin = "2.0.21" (which still supports language version
-        // 1.9). That newer compiler dropped 1.9 support entirely, which broke
-        // :app:kspDebugKotlin with "Language version 1.9 is no longer supported".
-        // Forcing 2.0 explicitly keeps compilation consistent regardless of which
-        // compiler jar actually gets resolved.
-        languageVersion = "2.0"
-        apiVersion = "2.0"
-        freeCompilerArgs +=
-            listOf(
-                "-Xjvm-default=all",
-                "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
-                "-opt-in=kotlinx.coroutines.FlowPreview",
-                "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
-            )
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -191,6 +173,31 @@ android {
                 }
             }
         }
+    }
+}
+
+// Using the modern `kotlin { compilerOptions { ... } }` extension instead of the
+// deprecated `android.kotlinOptions` block. This matters for more than style:
+// android.kotlinOptions does NOT reliably propagate to the :app:kspDebugKotlin /
+// :app:kspReleaseKotlin tasks on every AGP/Kotlin/KSP combo (see
+// https://github.com/google/ksp/issues/1942), which is what caused
+// "-api-version (2.0) cannot be greater than -language-version (1.9)" even
+// though kotlinOptions.languageVersion was explicitly set to "2.0" — the KSP
+// task simply never saw that override and fell back to a stale default.
+// compilerOptions set here is read by both the regular Kotlin compile tasks and
+// KSP's tasks. We deliberately do NOT pin languageVersion/apiVersion: the
+// project's Kotlin Gradle plugin (2.0.21) and KSP (2.0.21-1.0.27) already agree
+// on language/API version 2.0 by default, and pinning it again is what
+// triggered the mismatch above.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        freeCompilerArgs.addAll(
+            "-Xjvm-default=all",
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=kotlinx.coroutines.FlowPreview",
+            "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+        )
     }
 }
 
