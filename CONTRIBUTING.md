@@ -1,39 +1,47 @@
 # Contributing to ScanMate AI Pro
 
-Thanks for helping improve ScanMate AI Pro.
+Thanks for helping! ScanMate AI Pro is open source (MIT) and welcomes contributions.
 
-## Development Rules
+## Ways to help
+- Report bugs or suggest features (use the issue templates)
+- Improve docs, add screenshots, translate strings
+- Add tests, fix lint warnings, improve performance
+- Review pull requests
 
-- Keep the app offline-first.
-- Do not remove existing scanner, OCR, QR, vault, export, widget, or settings features.
-- Keep public function names compatible unless a migration is unavoidable.
-- Use Kotlin coroutines, StateFlow/SharedFlow, Hilt, Room, and DataStore.
-- Perform file I/O on `Dispatchers.IO`.
-- Share files only through `FileProvider`.
-- Never log API keys, vault metadata, OCR text, or user file paths in release builds.
+## Quick start
+1. Fork the repo and create a branch: `git checkout -b feat/my-change`
+2. Build: `./gradlew :app:assembleDebug` (JDK 21, Android SDK 35)
+3. Make your change, keeping PRs small and focused
+4. Run the checks:
+   ```bash
+   ./gradlew ktlintCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+   ```
+   No local setup? Open the PR and let GitHub Actions run them.
+5. Open a pull request using the template
 
-## Before Opening a PR
+## Project rules
+- Keep the app **offline-first**; network features must be optional and opt-in.
+- Do not remove existing scanner, OCR, QR, vault, export, widget or settings features without discussion.
+- Keep public function names stable unless a migration is unavoidable.
+- Use Kotlin coroutines, StateFlow/SharedFlow, Hilt, Room and DataStore.
+- Do file I/O on `Dispatchers.IO`; share files only through `FileProvider`.
+- Never log API keys, vault metadata, OCR text or user file paths. Use `SafeLogger` (debug-only).
+- Room schema change? Bump the DB version and add an explicit migration.
 
-```bash
-./gradlew ktlintCheck :app:lintDebug :app:testDebugUnitTest :app:jacocoTestReport :app:assembleDebug
-```
+## UI standards
+- Material 3 components, 48dp minimum touch targets, content descriptions on interactive controls
+- Check light/dark mode and portrait/landscape
 
-For release changes, verify:
+## Security standards
+- Vault code must use Android Keystore AES-256-GCM
+- Sensitive screens apply `FLAG_SECURE`
+- New network clients need an explicit TLS policy and no cleartext
+- Found a vulnerability? Do **not** open a public issue; see [SECURITY.md](SECURITY.md)
 
-```bash
-./gradlew :app:assembleRelease :app:bundleRelease
-```
+## Commit style
+Short, imperative subject lines (`Fix crash on empty OCR result`). Conventional prefixes
+(`feat:`, `fix:`, `docs:`, `test:`, `chore:`) are welcome.
 
-## UI Standards
-
-- Use Material 3 components.
-- Keep minimum touch targets at 48dp.
-- Add content descriptions for interactive controls.
-- Test light mode, dark mode, portrait, and landscape.
-
-## Security Standards
-
-- Vault code must use Android Keystore AES-256-GCM.
-- Sensitive screens must apply `FLAG_SECURE`.
-- Release logging must stay behind `BuildConfig.DEBUG`.
-- New network clients must define explicit TLS policy and avoid cleartext.
+## Licensing of contributions
+By submitting a contribution you agree it is licensed under the project's [MIT License](LICENSE).
+Do not submit code you do not have the right to share.

@@ -19,11 +19,19 @@
   "version": "1.6.0",
   "githubTopics": [
     "android",
-    "kotlin",
+    "android-app",
     "document-scanner",
-    "ocr",
-    "material-design",
     "jetpack",
-    "offline-first"
-  ]
+    "jetpack-compose",
+    "kotlin",
+    "material-design",
+    "mlkit",
+    "ocr",
+    "offline-first",
+    "open-source",
+    "pdf",
+    "qr-code"
+  ],
+  "license": "MIT",
+  "repository": "https://github.com/ahmedfaizan931star-dev/ScanMate-AI-pro-9.3"
 }

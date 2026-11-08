@@ -1,54 +1,113 @@
 # ScanMate AI Pro
 
-ScanMate AI Pro is a premium offline-first Android document scanner built with Kotlin, Jetpack Compose, Material 3, CameraX, Room, ML Kit OCR/barcode scanning, encrypted vault storage, widgets, and export tools.
+[![Android CI](https://github.com/ahmedfaizan931star-dev/ScanMate-AI-pro-9.3/actions/workflows/android-build.yml/badge.svg)](https://github.com/ahmedfaizan931star-dev/ScanMate-AI-pro-9.3/actions/workflows/android-build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+![Platform: Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF)
+
+**ScanMate AI Pro** is a free and open-source, offline-first Android document scanner.
+Scan, clean up, OCR, sign, encrypt and export documents. Everything works on-device with no
+account and no backend. AI features are optional and use *your own* Gemini API key.
+
+> Built with Kotlin, Jetpack Compose, Material 3, CameraX, Room, ML Kit, and an
+> Android Keystore (AES-256-GCM) encrypted vault.
 
 ## Features
 
-- Multi-page document scanning with CameraX
-- Real-time scanner guide and edge overlay with animated brackets
-- Manual capture, auto-edge capture, flash toggle, gallery import, and batch scan sessions
-- Page editor with crop, perspective correction, rotate, filters, watermark, signature, duplicate, delete, and reorder actions
-- English OCR with post-processing, reading-order cleanup, and searchable text storage
-- PDF export with A4/Letter/Auto sizing, compression options, searchable text layer support, and password protection
-- DOCX and TXT export for OCR text
-- ZIP backup with `manifest.json` containing file metadata
-- QR scanner and QR generator for text, URL, Wi-Fi, contact, email, SMS, and phone payloads
-- Encrypted local vault with Android BiometricPrompt and AES-256-GCM Android Keystore storage
-- Home screen widgets for quick scan, recent document, and AI action
-- Optional user-key Gemini AI workspace; core scanner features work fully offline
-- Material 3 UI with light/dark/dynamic color support
-- Settings security audit for biometric, vault, encryption, and last unlock status
+**Scanning and editing**
+- Multi-page scanning with CameraX: manual capture, auto-edge capture, flash, gallery import, batch sessions
+- Live edge overlay with animated guide brackets
+- Page editor: crop, perspective correction, rotate, filters, watermark, signature, duplicate, delete, reorder
+
+**OCR and export**
+- English OCR (ML Kit) with post-processing, reading-order cleanup and searchable text storage
+- PDF export: A4 / Letter / Auto size, compression options, searchable text layer, password protection
+- DOCX and TXT export of OCR text
+- ZIP backup with a `manifest.json` describing the files
+
+**Tools**
+- QR / barcode scanner and QR generator (text, URL, Wi-Fi, contact, email, SMS, phone)
+- Signature tool, PDF tools, file manager, OCR translate screen
+- Home-screen widgets: quick scan, recent document, AI action
+
+**Security and privacy**
+- Encrypted local vault: BiometricPrompt + AES-256-GCM with Android Keystore (StrongBox attempted, with fallback)
+- `FLAG_SECURE` on sensitive screens (vault, settings)
+- Release logging disabled: all logging goes through a debug-only `SafeLogger`
+- Settings security audit card (biometric, encryption, vault count, last unlock)
+
+**Optional AI**
+- Gemini workspace that only runs if *you* add an API key and press a button
+- Without a key, AI features show friendly fallbacks; the core app is fully offline
 
 ## Screenshots
 
-Add final Play Store screenshots here before release:
+Screenshots are not yet in the repo. Contributions welcome. Place them in `docs/screenshots/`
+(`home.png`, `scanner.png`, `editor.png`, `export.png`, `vault.png`) and list them here.
 
-| Home | Scanner | Page Editor | Export | Vault |
-| --- | --- | --- | --- | --- |
-| `docs/screenshots/home.png` | `docs/screenshots/scanner.png` | `docs/screenshots/editor.png` | `docs/screenshots/export.png` | `docs/screenshots/vault.png` |
+## Tech stack
 
-## Tech Stack
+| Area | Library |
+| --- | --- |
+| UI | Jetpack Compose, Material 3 (dynamic color), Navigation Compose |
+| DI / data | Hilt, Room, DataStore Preferences |
+| Camera / ML | CameraX, ML Kit Text Recognition and Barcode Scanning, ZXing |
+| PDF | PdfBox-Android |
+| Background | WorkManager (OCR jobs) |
+| Network (optional AI) | Retrofit, OkHttp, Moshi (certificate pinning field in `BuildConfig`) |
+| Security | Android Keystore, AndroidX Biometric, security-crypto |
+| Quality | ktlint, Jacoco, JUnit 4/5, MockK, Turbine, Robolectric, LeakCanary (debug) |
+| CI | GitHub Actions |
 
-- Kotlin + Jetpack Compose
-- Material 3 / Material You dynamic color
-- Hilt dependency injection
-- Room with migrations
-- DataStore Preferences for app settings
-- CameraX
-- ML Kit Text Recognition and Barcode Scanning
-- WorkManager foundation for background OCR jobs
-- FileProvider for safe sharing
-- Android Keystore AES-256-GCM vault encryption
-- GitHub Actions CI/CD
+Exact versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
+Target: `minSdk 26`, `compileSdk`/`targetSdk 35`.
 
-## Build Instructions
+## Project structure
 
-```bash
-chmod +x ./gradlew
-./gradlew clean :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+```
+app/src/main/java/com/synthbyte/scanmate/
+├── core/        SafeLogger, result types
+├── data/        Room database, DAOs, settings, repository impl
+├── di/          Hilt modules
+├── domain/      Gemini API service/models, repository interfaces, use cases
+├── security/    Security audit
+├── ui/          Screens, components, navigation, theme, view models
+├── utils/       OCR, PDF/DOCX export, image processing, vault crypto, QR parsing
+├── widgets/     Home-screen widgets
+└── workers/     Background OCR workers
+docs/            Build guide, QA checklists, release notes
+scripts/         Helper scripts (doctor, Colab build, release verification)
 ```
 
-Release build requires signing secrets or a local `keystore.properties` file:
+## Getting started
+
+### Requirements
+- JDK 21
+- Android SDK 35 (Android Studio Ladybug or newer recommended)
+
+### Build a debug APK
+
+```bash
+git clone https://github.com/ahmedfaizan931star-dev/ScanMate-AI-pro-9.3.git
+cd ScanMate-AI-pro-9.3
+chmod +x ./gradlew
+./gradlew :app:assembleDebug
+```
+
+Output: `app/build/outputs/apk/debug/`
+
+### Run checks (same as CI expects before a PR)
+
+```bash
+./gradlew ktlintCheck :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+```
+
+Low-RAM machine? Push to GitHub and let **GitHub Actions** build it, or use
+[`colab-build.ipynb`](colab-build.ipynb). See the [build guide](docs/BUILD.md).
+
+### Signed release build
+
+Create `keystore.properties` in the repo root (never commit it; it is git-ignored):
 
 ```properties
 storeFile=keystore/scanmate-release.jks
@@ -57,41 +116,41 @@ keyAlias=scanmate-key
 keyPassword=YOUR_KEY_PASSWORD
 ```
 
-Then run:
-
 ```bash
 ./gradlew :app:assembleRelease :app:bundleRelease
 ```
 
-## GitHub Actions Signing Setup
+Fork users: generate **your own** keystore. The project's signing key is not, and will
+never be, part of this repository.
 
-Add these repository secrets:
+### GitHub Actions signing (optional)
 
-- `SIGNING_KEY`: base64 encoded `.jks`
-- `KEY_STORE_PASSWORD`
-- `KEY_ALIAS`
-- `KEY_PASSWORD`
-
-The workflow runs lint, unit tests, emulator tests, debug build, signed release APK/AAB build, signature verification, and artifact upload.
+Add repository secrets: `ANDROID_KEYSTORE_BASE64` (or legacy `SIGNING_KEY`),
+`KEY_STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Without them, the workflow still builds
+the debug APK and unsigned release artifacts.
 
 ## Privacy
 
-ScanMate AI Pro is offline-first. Scans, OCR text, exports, QR history, and vault files remain on the device unless the user explicitly shares or exports them. Optional Gemini AI calls only run when the user adds their own API key and triggers an AI action.
-
-Privacy policy: <https://ahmedfaizan931star-dev.github.io/scanmate-ai-pro-site/privacy.html>
-
-## Repository Topics
-
-`android`, `kotlin`, `document-scanner`, `ocr`, `material-design`, `jetpack`, `offline-first`
+Scans, OCR text, exports, QR history and vault files stay on your device unless you share
+them. No login, no analytics, no custom backend. See [PRIVACY.md](PRIVACY.md) and
+[SECURITY.md](SECURITY.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions of all sizes are welcome: bug reports, docs, translations, tests, features.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) and look for issues labelled
+`good first issue`. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Code of Conduct
+## Roadmap ideas
 
-See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Screenshots and a Play Store / F-Droid listing
+- More OCR languages
+- More unit and UI tests (coverage report via Jacoco)
+- Localized UI strings
 
-## Licence
+Open an issue to discuss or pick any of these up.
 
-Add your chosen licence before publishing the source publicly. If you do not want external reuse, keep the repository private or add an “All rights reserved” notice.
+## License
+
+[MIT](LICENSE). You may use, modify and redistribute this code, including commercially,
+as long as the license notice is kept. Third-party libraries keep their own licenses.

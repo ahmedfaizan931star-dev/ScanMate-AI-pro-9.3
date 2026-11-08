@@ -1,22 +1,27 @@
 # Changelog
 
-## v1.0.0 — Production Readiness Baseline
+All notable changes to this project are documented here.
+Format based on [Keep a Changelog](https://keepachangelog.com/).
 
-- Added Play Store readiness documentation and release workflow structure.
-- Confirmed target/compile SDK 35 configuration.
-- Added FileProvider sharing, adaptive icon layers, and SplashScreen API theme.
-- Added CI stages for lint, unit tests, emulator tests, debug build, signed APK/AAB build, signature verification, and artifacts.
+## [Unreleased]
+- Project is now fully open source under the MIT License.
+- Rewrote README, CONTRIBUTING, CODE_OF_CONDUCT; added SECURITY, PRIVACY, LICENSE, docs index, issue and PR templates.
 
-## v1.6.0 — Security, UX, CI, and Export Upgrade
+## [1.6.3]
+- Compile fixes: `SafeLogger` import in `QrScannerScreen`, `getWorkInfoByIdFlow` import in `DocumentDetailViewModel`, `work-runtime-ktx` dependency.
 
-- Added debug-only `SafeLogger` and removed direct release log output paths.
-- Added `FLAG_SECURE` protection for vault/settings sensitive surfaces.
-- Upgraded vault envelope to a versioned binary AES-256-GCM format while keeping legacy vault read support.
-- Added StrongBox-backed key generation attempt with Android Keystore fallback.
-- Added Settings security audit card with biometric, encryption, vault count, and last unlock status.
-- Added WorkManager OCR worker foundation with progress data and optional progress notification.
-- Added ZIP `manifest.json` generation with file type, path, size, timestamp, and OCR confidence placeholder.
-- Added Material You dynamic color support and app-level design token objects.
-- Added repository/use-case layer scaffolding for document operations.
-- Added LeakCanary debug dependency, Jacoco coverage task, JUnit5/MockK/Turbine dependencies, and ktlint plugin configuration.
-- Cleaned repository root by moving logs, patches, hashes, TSVs, and historical reports into `/build-history/`.
+## [1.6.0] — Security, UX, CI, and Export Upgrade
+- Debug-only `SafeLogger`; removed direct release log output paths.
+- `FLAG_SECURE` on vault/settings screens.
+- Versioned binary AES-256-GCM vault envelope (legacy vault read support kept); StrongBox attempt with Keystore fallback.
+- Settings security audit card.
+- WorkManager OCR worker foundation.
+- ZIP `manifest.json` generation.
+- Material You dynamic color and design tokens.
+- Repository/use-case layer scaffolding.
+- LeakCanary (debug), Jacoco, JUnit5/MockK/Turbine, ktlint.
+
+## [1.0.0] — Production Readiness Baseline
+- Play Store readiness docs and release workflow structure.
+- Target/compile SDK 35, FileProvider sharing, adaptive icon, SplashScreen theme.
+- CI: lint, tests, builds, signature verification, artifacts.
