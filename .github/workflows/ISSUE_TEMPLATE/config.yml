@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/ahmedfaizan931star-dev/ScanMate-AI-pro-9.3/security/advisories/new
+    about: Please report security issues privately.
