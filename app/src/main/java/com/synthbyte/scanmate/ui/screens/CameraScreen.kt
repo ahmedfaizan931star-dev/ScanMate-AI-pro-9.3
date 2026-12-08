@@ -66,6 +66,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -217,7 +219,15 @@ fun CameraScreen(
     fun takePicture() {
         if (isSaving || isFinishing) return
         val capture = imageCapture ?: return
-        val photoFile = File.createTempFile("scanmate_", ".jpg", context.cacheDir)
+        val corners = detectedCorners?.takeIf { currentConfidence >= 0.55f }?.toList()
+        val frameWidth = previewView.width
+        val frameHeight = previewView.height
+        val photoFile = try {
+            File.createTempFile("scanmate_", ".jpg", context.cacheDir)
+        } catch (error: java.io.IOException) {
+            Toast.makeText(context, "Free up storage and try again.", Toast.LENGTH_LONG).show()
+            return
+        }
         val outputOptions = ImageCapture.OutputFileOptions.Builder(photoFile).build()
         isSaving = true
         capture.takePicture(
@@ -226,67 +236,74 @@ fun CameraScreen(
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                     coroutineScope.launch {
-                        val qualityFile = if (quality == ScanQuality.MAX) {
-                            viewModel.sharpenCapturedImageFile(photoFile)
-                        } else {
-                            photoFile
-                        }
-                        val finalFile = withContext(Dispatchers.IO) {
-                            val filteredFile = if (selectedFilter != FilterType.ORIGINAL) {
-                                val bitmap = FileUtils.decodeSampledBitmap(qualityFile.absolutePath, 2600, 2600)
-                                if (bitmap == null) {
-                                    qualityFile
+                        try {
+                            val qualityFile = if (quality == ScanQuality.MAX) {
+                                viewModel.sharpenCapturedImageFile(photoFile)
+                            } else {
+                                photoFile
+                            }
+                            val finalFile = withContext(Dispatchers.IO) {
+                                val filteredFile = if (selectedFilter != FilterType.ORIGINAL) {
+                                    val bitmap = FileUtils.decodeSampledBitmap(qualityFile.absolutePath, 2600, 2600)
+                                    if (bitmap == null) {
+                                        qualityFile
+                                    } else {
+                                        val upright = FileUtils.normalizeBitmapOrientation(bitmap, qualityFile)
+                                        val filtered = FileUtils.applyFilter(upright, selectedFilter)
+                                        val saved = FileUtils.saveBitmapToFolder(
+                                            context = context,
+                                            bitmap = filtered,
+                                            folderName = "Scans",
+                                            filename = "FILTERED_${qualityFile.nameWithoutExtension}",
+                                            format = Bitmap.CompressFormat.JPEG,
+                                            quality = quality.jpegQuality
+                                        ) ?: qualityFile
+                                        if (!bitmap.isRecycled) runCatching { bitmap.recycle() }
+                                        if (upright !== bitmap && !upright.isRecycled) runCatching { upright.recycle() }
+                                        if (!filtered.isRecycled) runCatching { filtered.recycle() }
+                                        saved
+                                    }
                                 } else {
-                                    val upright = FileUtils.normalizeBitmapOrientation(bitmap, qualityFile)
-                                    val filtered = FileUtils.applyFilter(upright, selectedFilter)
-                                    val saved = FileUtils.saveBitmapToFolder(
-                                        context = context,
-                                        bitmap = filtered,
-                                        folderName = "Scans",
-                                        filename = "FILTERED_${qualityFile.nameWithoutExtension}",
-                                        format = Bitmap.CompressFormat.JPEG,
-                                        quality = quality.jpegQuality
-                                    ) ?: qualityFile
-                                    if (!bitmap.isRecycled) runCatching { bitmap.recycle() }
-                                    if (upright !== bitmap && !upright.isRecycled) runCatching { upright.recycle() }
-                                    if (!filtered.isRecycled) runCatching { filtered.recycle() }
-                                    saved
+                                    qualityFile
                                 }
-                            } else {
-                                qualityFile
-                            }
 
-                            val corners = detectedCorners
-                            val processedFile = if (corners != null && corners.size == 4 && currentConfidence >= 0.55f) {
-                                FileUtils.applyPerspectiveCorrection(
-                                    file = filteredFile,
-                                    corners = corners,
-                                    previewWidth = previewView.width.takeIf { it > 0 } ?: 1080,
-                                    previewHeight = previewView.height.takeIf { it > 0 } ?: 1920
-                                ) ?: filteredFile
-                            } else {
-                                filteredFile
+                                val processedFile = if (corners != null && corners.size == 4 && frameWidth > 0 && frameHeight > 0) {
+                                    FileUtils.applyPerspectiveCorrection(
+                                        file = filteredFile,
+                                        corners = corners,
+                                        previewWidth = frameWidth,
+                                        previewHeight = frameHeight
+                                    ) ?: filteredFile
+                                } else {
+                                    filteredFile
+                                }
+                                val managedFile = FileUtils.moveFileToFolder(
+                                    context = context,
+                                    source = processedFile,
+                                    folderName = "Scans",
+                                    preferredName = "SCAN_${System.currentTimeMillis()}"
+                                ) ?: processedFile
+                                listOf(photoFile, qualityFile, filteredFile, processedFile)
+                                    .distinctBy { it.absolutePath }
+                                    .filter { it.absolutePath != managedFile.absolutePath && it.exists() && it.parentFile?.absolutePath == context.cacheDir.absolutePath }
+                                    .forEach { runCatching { it.delete() } }
+                                managedFile
                             }
-                            val managedFile = FileUtils.moveFileToFolder(
-                                context = context,
-                                source = processedFile,
-                                folderName = "Scans",
-                                preferredName = "SCAN_${System.currentTimeMillis()}"
-                            ) ?: processedFile
-                            listOf(photoFile, qualityFile, filteredFile, processedFile)
-                                .distinctBy { it.absolutePath }
-                                .filter { it.absolutePath != managedFile.absolutePath && it.exists() && it.parentFile?.absolutePath == context.cacheDir.absolutePath }
-                                .forEach { runCatching { it.delete() } }
-                            managedFile
+                            capturedImages.add(finalFile)
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            Toast.makeText(context, "Captured", Toast.LENGTH_SHORT).show()
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Toast.makeText(context, "Could not save this page. Check storage and retry.", Toast.LENGTH_LONG).show()
+                        } finally {
+                            isSaving = false
                         }
-                        capturedImages.add(finalFile)
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        isSaving = false
-                        Toast.makeText(context, "Captured", Toast.LENGTH_SHORT).show()
                     }
                 }
 
                 override fun onError(exception: ImageCaptureException) {
+                    photoFile.delete()
                     isSaving = false
                     Toast.makeText(context, "Capture failed: ${exception.localizedMessage ?: "Camera error"}", Toast.LENGTH_SHORT).show()
                 }
@@ -613,6 +630,7 @@ fun CameraScreen(
                     containerColor = Color.White,
                     modifier = Modifier
                         .size(74.dp)
+                        .semantics { contentDescription = if (isSaving) "Saving page" else "Capture page" }
                         .border(3.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isLocked) 1f else 0.55f), CircleShape),
                     elevation = FloatingActionButtonDefaults.elevation(2.dp)
                 ) {

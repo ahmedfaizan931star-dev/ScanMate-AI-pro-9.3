@@ -62,7 +62,7 @@ val LightColorScheme = lightColorScheme(
 
 val DarkColorScheme = darkColorScheme(
     primary = DarkPrimary,
-    onPrimary = Color.White,
+    onPrimary = DarkBackground,
     primaryContainer = DarkPrimaryContainer,
     onPrimaryContainer = DarkPrimary,
     secondary = DarkAccent,

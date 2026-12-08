@@ -67,12 +67,13 @@ class DocumentOcrWorker(
             Result.success(
                 Data.Builder()
                     .putString(KEY_STATUS, stats.qualityLabel)
-                    .putString(KEY_PREVIEW_TEXT, stats.text.take(8_000))
+                    .putString(KEY_PREVIEW_TEXT, stats.text.take(1_200))
                     .putInt(KEY_CONFIDENCE, stats.confidencePercent)
                     .putInt(KEY_WORD_COUNT, stats.wordCount)
                     .build()
             )
         }.getOrElse { throwable ->
+            if (throwable is kotlinx.coroutines.CancellationException) throw throwable
             SafeLogger.e(TAG, "Document OCR worker failed", throwable)
             Result.failure(Data.Builder().putString(KEY_ERROR, throwable.localizedMessage ?: "OCR failed").build())
         }

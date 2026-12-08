@@ -3,16 +3,6 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Document with folded corner -->
-    <path
-        android:fillColor="#FFFAF6EF"
-        android:pathData="M38,30 L60,30 L70,40 L70,84 L38,84 Z" />
-    <!-- Fold flap accent -->
-    <path
-        android:fillColor="#FFE5DCC8"
-        android:pathData="M60,30 L70,40 L60,40 Z" />
-    <!-- Scan beam -->
-    <path
-        android:fillColor="#FFC89B5C"
-        android:pathData="M32,55 L76,55 L76,61 L32,61 Z" />
+    <path android:pathData="M34,47 V35 H46 M62,35 H74 V47 M74,61 V73 H62 M46,73 H34 V61" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeColor="#FFFFFF" />
+    <path android:pathData="M44,48 H63 M44,55 H60 M44,62 H54" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeColor="#68E3BD" />
 </vector>

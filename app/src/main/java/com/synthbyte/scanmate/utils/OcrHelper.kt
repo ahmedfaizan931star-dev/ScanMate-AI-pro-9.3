@@ -283,23 +283,18 @@ object OcrHelper {
     // single upside-down fallback only if the first pass looks weak. Camera captures
     // are already EXIF-corrected before this runs, so 90/270 retries were redundant.
     private suspend fun runBestTextRecognition(source: Bitmap): OcrExtractionResult {
-        val primary = buildOcrCandidate(source, 0f)
-        val primaryResult = try {
-            runTextRecognition(primary, 0)
+        val prepared = preprocessForOcr(source)
+        try {
+            var best = runTextRecognition(prepared, 0)
+            for (angle in listOf(180, 90, 270)) {
+                if (ocrLooksGood(best) || best.text.startsWith("OCR failed")) break
+                val candidate = runTextRecognition(prepared, angle)
+                if (ocrQualityScore(candidate) > ocrQualityScore(best)) best = candidate
+            }
+            return best
         } finally {
-            if (primary !== source && !primary.isRecycled) runCatching { primary.recycle() }
+            if (prepared !== source && !prepared.isRecycled) prepared.recycle()
         }
-
-        if (ocrLooksGood(primaryResult)) return primaryResult
-
-        val flipped = buildOcrCandidate(source, 180f)
-        val flippedResult = try {
-            runTextRecognition(flipped, 0)
-        } finally {
-            if (flipped !== source && !flipped.isRecycled) runCatching { flipped.recycle() }
-        }
-
-        return if (ocrQualityScore(flippedResult) > ocrQualityScore(primaryResult)) flippedResult else primaryResult
     }
 
     private fun ocrLooksGood(result: OcrExtractionResult): Boolean {
@@ -307,8 +302,8 @@ object OcrHelper {
         return result.wordCount >= 6 && result.confidencePercent >= 40
     }
 
-    private fun buildOcrCandidate(source: Bitmap, rotationDegrees: Float): Bitmap {
-        val oriented = if (rotationDegrees == 0f) source else rotate(source, rotationDegrees)
+    private fun preprocessForOcr(source: Bitmap): Bitmap {
+        val oriented = source
         val deskewed = estimateSkewAndRotate(oriented)
         val scaled = deskewed.scaleDownToMax(OCR_MAX_SIDE)
         val enhanced = runCatching { ImageProcessor.enhanceForOcr(scaled) }
