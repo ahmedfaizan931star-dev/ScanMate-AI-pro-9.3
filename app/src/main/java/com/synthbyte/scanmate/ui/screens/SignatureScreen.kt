@@ -1,5 +1,6 @@
 package com.synthbyte.scanmate.ui.screens
 
+import com.synthbyte.scanmate.ui.components.WorkspaceBar
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
@@ -45,7 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -108,7 +108,7 @@ fun SignatureScreen(docId: Long, onNavigateBack: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            WorkspaceBar(
                 title = { Text("E-Signature") },
                 navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {

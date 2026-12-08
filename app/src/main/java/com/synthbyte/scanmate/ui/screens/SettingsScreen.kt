@@ -1,5 +1,6 @@
 package com.synthbyte.scanmate.ui.screens
 
+import com.synthbyte.scanmate.ui.components.WorkspaceBar
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -43,7 +44,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -103,7 +103,7 @@ fun SettingsScreen(onNavigateBack: () -> Unit, settingsRepository: SettingsRepos
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            WorkspaceBar(
                 title = { Text("Settings", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
             )

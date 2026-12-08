@@ -1,5 +1,6 @@
 package com.synthbyte.scanmate.ui.screens
 
+import com.synthbyte.scanmate.ui.components.WorkspaceBar
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -69,13 +70,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -213,7 +212,7 @@ fun PageEditorScreen(docId: Long, pageId: Long, onNavigateBack: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            WorkspaceBar(
                 title = { Text("Edit page", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
@@ -257,16 +256,6 @@ fun PageEditorScreen(docId: Long, pageId: Long, onNavigateBack: () -> Unit) {
             modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Make this page cleaner", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Crop, rotate, enhance, OCR and save without overwriting the original until you confirm.", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
             if (isEditorProcessing) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
             val bitmap = workingBitmap
@@ -279,7 +268,7 @@ fun PageEditorScreen(docId: Long, pageId: Long, onNavigateBack: () -> Unit) {
                     Image(
                         bitmap = bitmap.asImageBitmap(),
                         contentDescription = "Edited page preview",
-                        modifier = Modifier.fillMaxWidth().height(460.dp).padding(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.times(0.42f).coerceIn(160.dp, 460.dp)).padding(12.dp),
                         contentScale = ContentScale.Fit
                     )
                 } else {
@@ -330,266 +319,276 @@ fun PageEditorScreen(docId: Long, pageId: Long, onNavigateBack: () -> Unit) {
                 ) { Text("Redo") }
             }
 
-            ToolSectionTitle("Layout and crop")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                item(key = "save") {
-                    AssistChip(
-                        enabled = workingBitmap != null && page != null && !isEditorProcessing,
-                        onClick = {
-                            val bitmapToSave = workingBitmap ?: return@AssistChip
-                            val currentPage = page ?: return@AssistChip
-                            scope.launch {
-                                isProcessing = true
-                                val file = viewModel.saveEditedPage(currentPage.id, bitmapToSave)
-                                Toast.makeText(context, if (file != null) "Saved" else "Save failed", Toast.LENGTH_SHORT).show()
-                                if (file != null) {
-                                    sourcePath = null
-                                    changeVersion++
-                                }
-                                isProcessing = false
-                            }
-                        },
-                        label = { Text("Save") },
-                        leadingIcon = { Icon(Icons.Default.Save, null, Modifier.size(16.dp)) }
-                    )
+            val activeGroup = androidx.compose.runtime.saveable.rememberSaveable(pageId) { mutableStateOf("Adjust") }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("Adjust", "Filters", "Page")) { group ->
+                    FilterChip(selected = activeGroup.value == group, onClick = { activeGroup.value = group }, label = { Text(group) })
                 }
-                item(key = "reset") {
-                    AssistChip(
-                        enabled = page?.imagePath != null && !isEditorProcessing,
-                        onClick = {
-                            val path = page?.imagePath ?: return@AssistChip
+            }
+            when (activeGroup.value) {
+                "Adjust" -> {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        item(key = "save") {
+                            AssistChip(
+                                enabled = workingBitmap != null && page != null && !isEditorProcessing,
+                                onClick = {
+                                    val bitmapToSave = workingBitmap ?: return@AssistChip
+                                    val currentPage = page ?: return@AssistChip
+                                    scope.launch {
+                                        isProcessing = true
+                                        val file = viewModel.saveEditedPage(currentPage.id, bitmapToSave)
+                                        Toast.makeText(context, if (file != null) "Saved" else "Save failed", Toast.LENGTH_SHORT).show()
+                                        if (file != null) {
+                                            sourcePath = null
+                                            changeVersion++
+                                        }
+                                        isProcessing = false
+                                    }
+                                },
+                                label = { Text("Save") },
+                                leadingIcon = { Icon(Icons.Default.Save, null, Modifier.size(16.dp)) }
+                            )
+                        }
+                        item(key = "reset") {
+                            AssistChip(
+                                enabled = page?.imagePath != null && !isEditorProcessing,
+                                onClick = {
+                                    val path = page?.imagePath ?: return@AssistChip
+                                    scope.launch {
+                                        isProcessing = true
+                                        viewModel.loadPageBitmap(path)
+                                        selectedFilter = FilterType.ORIGINAL
+                                        clearUndoRedoStacks()
+                                        isProcessing = false
+                                    }
+                                },
+                                label = { Text("Reset") },
+                                leadingIcon = { Icon(Icons.Default.Restore, null, Modifier.size(16.dp)) }
+                            )
+                        }
+                        item(key = "crop") {
+                            AssistChip(
+                                enabled = workingBitmap != null && !isEditorProcessing,
+                                onClick = { showCropDialog = true },
+                                label = { Text("Crop") },
+                                leadingIcon = { Icon(Icons.Default.Crop, null, Modifier.size(16.dp)) }
+                            )
+                        }
+                        item(key = "corners") {
+                            AssistChip(
+                                enabled = workingBitmap != null && !isEditorProcessing,
+                                onClick = { showPerspectiveDialog = true },
+                                label = { Text("Corners") },
+                                leadingIcon = { Icon(Icons.Default.Crop, null, Modifier.size(16.dp)) }
+                            )
+                        }
+                        item(key = "rotate_left") {
+                            AssistChip(
+                                enabled = workingBitmap != null && !isEditorProcessing,
+                                onClick = {
+                                    pushUndoSnapshot()
+                                    workingBitmap?.let { viewModel.pushBitmap(FileUtils.rotateBitmap(it, -90f)) }
+                                },
+                                label = { Text("Rotate left") },
+                                leadingIcon = { Icon(Icons.Default.RotateLeft, null, Modifier.size(16.dp)) }
+                            )
+                        }
+                        item(key = "rotate_right") {
+                            AssistChip(
+                                enabled = workingBitmap != null && !isEditorProcessing,
+                                onClick = {
+                                    pushUndoSnapshot()
+                                    workingBitmap?.let { viewModel.pushBitmap(FileUtils.rotateBitmap(it, 90f)) }
+                                },
+                                label = { Text("Rotate right") },
+                                leadingIcon = { Icon(Icons.Default.RotateRight, null, Modifier.size(16.dp)) }
+                            )
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { showCropDialog = true }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Crop, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Manual crop")
+                        }
+                        OutlinedButton(onClick = {
                             scope.launch {
+                                val current = workingBitmap ?: return@launch
+                                pushUndoSnapshot()
                                 isProcessing = true
-                                viewModel.loadPageBitmap(path)
+                                viewModel.pushBitmap(withContext(Dispatchers.Default) { FileUtils.autoCropDocument(current) })
                                 selectedFilter = FilterType.ORIGINAL
-                                clearUndoRedoStacks()
                                 isProcessing = false
                             }
-                        },
-                        label = { Text("Reset") },
-                        leadingIcon = { Icon(Icons.Default.Restore, null, Modifier.size(16.dp)) }
-                    )
-                }
-                item(key = "crop") {
-                    AssistChip(
-                        enabled = workingBitmap != null && !isEditorProcessing,
-                        onClick = { showCropDialog = true },
-                        label = { Text("Crop") },
-                        leadingIcon = { Icon(Icons.Default.Crop, null, Modifier.size(16.dp)) }
-                    )
-                }
-                item(key = "corners") {
-                    AssistChip(
-                        enabled = workingBitmap != null && !isEditorProcessing,
-                        onClick = { showPerspectiveDialog = true },
-                        label = { Text("Corners") },
-                        leadingIcon = { Icon(Icons.Default.Crop, null, Modifier.size(16.dp)) }
-                    )
-                }
-                item(key = "rotate_left") {
-                    AssistChip(
-                        enabled = workingBitmap != null && !isEditorProcessing,
-                        onClick = {
-                            pushUndoSnapshot()
-                            workingBitmap?.let { viewModel.pushBitmap(FileUtils.rotateBitmap(it, -90f)) }
-                        },
-                        label = { Text("Rotate left") },
-                        leadingIcon = { Icon(Icons.Default.RotateLeft, null, Modifier.size(16.dp)) }
-                    )
-                }
-                item(key = "rotate_right") {
-                    AssistChip(
-                        enabled = workingBitmap != null && !isEditorProcessing,
-                        onClick = {
-                            pushUndoSnapshot()
-                            workingBitmap?.let { viewModel.pushBitmap(FileUtils.rotateBitmap(it, 90f)) }
-                        },
-                        label = { Text("Rotate right") },
-                        leadingIcon = { Icon(Icons.Default.RotateRight, null, Modifier.size(16.dp)) }
-                    )
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { showCropDialog = true }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Crop, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Manual crop")
-                }
-                OutlinedButton(onClick = {
-                    scope.launch {
-                        val current = workingBitmap ?: return@launch
-                        pushUndoSnapshot()
-                        isProcessing = true
-                        viewModel.pushBitmap(withContext(Dispatchers.Default) { FileUtils.autoCropDocument(current) })
-                        selectedFilter = FilterType.ORIGINAL
-                        isProcessing = false
+                        }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.FilterAlt, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Auto crop")
+                        }
                     }
-                }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.FilterAlt, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Auto crop")
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { showPerspectiveDialog = true }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Crop, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Adjust corners")
-                }
-                OutlinedButton(onClick = {
-                    val current = workingBitmap ?: return@OutlinedButton
-                    scope.launch {
-                        pushUndoSnapshot()
-                        isProcessing = true
-                        viewModel.pushBitmap(withContext(Dispatchers.Default) { FileUtils.autoCropDocument(current) })
-                        viewModel.applyFilter(FilterType.ENHANCED_COLOR.name)
-                        selectedFilter = FilterType.ENHANCED_COLOR
-                        isProcessing = false
-                    }
-                }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Text("Enhance")
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { showWatermarkDialog = true }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Text("Watermark")
-                }
-                OutlinedButton(onClick = { showNoteDialog = true }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Text("Text note")
-                }
-            }
-
-            ToolSectionTitle("Filters and cleanup")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                items(FilterType.entries, key = { it.name }) { filter ->
-                    FilterChip(
-                        selected = selectedFilter == filter,
-                        enabled = workingBitmap != null && !isEditorProcessing,
-                        onClick = {
-                            workingBitmap ?: return@FilterChip
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { showPerspectiveDialog = true }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Crop, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Adjust corners")
+                        }
+                        OutlinedButton(onClick = {
+                            val current = workingBitmap ?: return@OutlinedButton
                             scope.launch {
                                 pushUndoSnapshot()
                                 isProcessing = true
-                                viewModel.applyFilter(filter.name)
-                                selectedFilter = filter
+                                viewModel.pushBitmap(withContext(Dispatchers.Default) { FileUtils.autoCropDocument(current) })
+                                viewModel.applyFilter(FilterType.ENHANCED_COLOR.name)
+                                selectedFilter = FilterType.ENHANCED_COLOR
                                 isProcessing = false
                             }
-                        },
-                        label = { Text(filter.label) }
-                    )
-                }
-                item(key = "erase_marks_chip") {
-                    FilterChip(
-                        selected = false,
-                        enabled = workingBitmap != null && !isEditorProcessing,
-                        onClick = {
-                            pushUndoSnapshot()
-                            viewModel.removeMarks()
-                        },
-                        label = { Text("Clean marks") },
-                        leadingIcon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(16.dp)) }
-                    )
-                }
-                item(key = "remove_shadow_chip") {
-                    FilterChip(
-                        selected = false,
-                        enabled = workingBitmap != null && !isEditorProcessing,
-                        onClick = {
-                            pushUndoSnapshot()
-                            viewModel.removeShadow()
-                        },
-                        label = { Text("Reduce shadow") },
-                        leadingIcon = { Icon(Icons.Default.WbSunny, null, Modifier.size(16.dp)) }
-                    )
-                }
-                item(key = "deskew_chip") {
-                    FilterChip(
-                        selected = false,
-                        enabled = workingBitmap != null && !isEditorProcessing,
-                        onClick = {
-                            pushUndoSnapshot()
-                            viewModel.deskew()
-                        },
-                        label = { Text("Deskew") },
-                        leadingIcon = { Icon(Icons.Default.RotateRight, null, Modifier.size(16.dp)) }
-                    )
-                }
-                item(key = "editor_tools_processing") {
-                    if (isEditorProcessing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                }
-            }
+                        }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Text("Enhance")
+                        }
+                    }
 
-            ToolSectionTitle("Page actions")
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    replaceLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }, enabled = !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.SwapHoriz, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Replace")
-                }
-                OutlinedButton(onClick = {
-                    val currentPage = page ?: return@OutlinedButton
-                    scope.launch {
-                        viewModel.duplicatePage(currentPage)
-                        Toast.makeText(context, "Page duplicated", Toast.LENGTH_SHORT).show()
-                    }
-                }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.ContentCopy, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Duplicate")
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    val currentPage = page ?: return@OutlinedButton
-                    scope.launch {
-                        viewModel.movePage(currentPage, -1)
-                        Toast.makeText(context, "Page moved", Toast.LENGTH_SHORT).show()
-                    }
-                }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) { Text("Move up") }
-                OutlinedButton(onClick = {
-                    val currentPage = page ?: return@OutlinedButton
-                    scope.launch {
-                        viewModel.movePage(currentPage, 1)
-                        Toast.makeText(context, "Page moved", Toast.LENGTH_SHORT).show()
-                    }
-                }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) { Text("Move down") }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    val currentPage = page ?: return@OutlinedButton
-                    scope.launch {
-                        val imageFile = File(currentPage.imagePath)
-                        if (!imageFile.exists() || imageFile.length() == 0L) {
-                            Toast.makeText(context, "Page image is missing", Toast.LENGTH_SHORT).show()
-                            return@launch
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { showWatermarkDialog = true }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Text("Watermark")
                         }
-                        isProcessing = true
-                        val text = withContext(Dispatchers.IO) { OcrHelper.extractTextFromFile(context, imageFile) }
-                        isProcessing = false
-                        if (text.isBlank() || text.startsWith("OCR failed", ignoreCase = true)) {
-                            Toast.makeText(context, "No readable text found on this page", Toast.LENGTH_SHORT).show()
-                        } else {
-                            clipboardManager.setPrimaryClip(ClipData.newPlainText("Page OCR", text))
-                            viewModel.savePageOcr(currentPage, text)
-                            Toast.makeText(context, "Page OCR copied and saved", Toast.LENGTH_SHORT).show()
+                        OutlinedButton(onClick = { showNoteDialog = true }, enabled = workingBitmap != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Text("Text note")
                         }
                     }
-                }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.TextSnippet, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("OCR page")
+
                 }
-                OutlinedButton(onClick = { showDeleteDialog = true }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Delete, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Delete")
+                "Filters" -> {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        items(FilterType.entries, key = { it.name }) { filter ->
+                            FilterChip(
+                                selected = selectedFilter == filter,
+                                enabled = workingBitmap != null && !isEditorProcessing,
+                                onClick = {
+                                    workingBitmap ?: return@FilterChip
+                                    scope.launch {
+                                        pushUndoSnapshot()
+                                        isProcessing = true
+                                        viewModel.applyFilter(filter.name)
+                                        selectedFilter = filter
+                                        isProcessing = false
+                                    }
+                                },
+                                label = { Text(filter.label) }
+                            )
+                        }
+                        item(key = "erase_marks_chip") {
+                            FilterChip(
+                                selected = false,
+                                enabled = workingBitmap != null && !isEditorProcessing,
+                                onClick = {
+                                    pushUndoSnapshot()
+                                    viewModel.removeMarks()
+                                },
+                                label = { Text("Clean marks") },
+                                leadingIcon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(16.dp)) }
+                            )
+                        }
+                        item(key = "remove_shadow_chip") {
+                            FilterChip(
+                                selected = false,
+                                enabled = workingBitmap != null && !isEditorProcessing,
+                                onClick = {
+                                    pushUndoSnapshot()
+                                    viewModel.removeShadow()
+                                },
+                                label = { Text("Reduce shadow") },
+                                leadingIcon = { Icon(Icons.Default.WbSunny, null, Modifier.size(16.dp)) }
+                            )
+                        }
+                        item(key = "deskew_chip") {
+                            FilterChip(
+                                selected = false,
+                                enabled = workingBitmap != null && !isEditorProcessing,
+                                onClick = {
+                                    pushUndoSnapshot()
+                                    viewModel.deskew()
+                                },
+                                label = { Text("Deskew") },
+                                leadingIcon = { Icon(Icons.Default.RotateRight, null, Modifier.size(16.dp)) }
+                            )
+                        }
+                        item(key = "editor_tools_processing") {
+                            if (isEditorProcessing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        }
+                    }
+
+                }
+                else -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            replaceLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }, enabled = !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.SwapHoriz, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Replace")
+                        }
+                        OutlinedButton(onClick = {
+                            val currentPage = page ?: return@OutlinedButton
+                            scope.launch {
+                                viewModel.duplicatePage(currentPage)
+                                Toast.makeText(context, "Page duplicated", Toast.LENGTH_SHORT).show()
+                            }
+                        }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.ContentCopy, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Duplicate")
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            val currentPage = page ?: return@OutlinedButton
+                            scope.launch {
+                                viewModel.movePage(currentPage, -1)
+                                Toast.makeText(context, "Page moved", Toast.LENGTH_SHORT).show()
+                            }
+                        }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) { Text("Move up") }
+                        OutlinedButton(onClick = {
+                            val currentPage = page ?: return@OutlinedButton
+                            scope.launch {
+                                viewModel.movePage(currentPage, 1)
+                                Toast.makeText(context, "Page moved", Toast.LENGTH_SHORT).show()
+                            }
+                        }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) { Text("Move down") }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            val currentPage = page ?: return@OutlinedButton
+                            scope.launch {
+                                val imageFile = File(currentPage.imagePath)
+                                if (!imageFile.exists() || imageFile.length() == 0L) {
+                                    Toast.makeText(context, "Page image is missing", Toast.LENGTH_SHORT).show()
+                                    return@launch
+                                }
+                                isProcessing = true
+                                val text = withContext(Dispatchers.IO) { OcrHelper.extractTextFromFile(context, imageFile) }
+                                isProcessing = false
+                                if (text.isBlank() || text.startsWith("OCR failed", ignoreCase = true)) {
+                                    Toast.makeText(context, "No readable text found on this page", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    clipboardManager.setPrimaryClip(ClipData.newPlainText("Page OCR", text))
+                                    viewModel.savePageOcr(currentPage, text)
+                                    Toast.makeText(context, "Page OCR copied and saved", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.TextSnippet, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("OCR page")
+                        }
+                        OutlinedButton(onClick = { showDeleteDialog = true }, enabled = page != null && !isEditorProcessing, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Delete, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Delete")
+                        }
+                    }
                 }
             }
-            AssistChip(onClick = {}, label = { Text("Save confirms edits; Reset reloads the original saved page image.") })
         }
     }
 

@@ -457,7 +457,7 @@ fun CameraScreen(
         ) {
             Text(
                 text = scannerHint,
-                color = Color.White,
+                color = if (isLocked) MaterialTheme.colorScheme.onPrimary else Color.White,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
@@ -485,9 +485,11 @@ fun CameraScreen(
                 IconButton(onClick = onNavigateBack) {
                     Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
                 }
-                AssistChip(
-                    onClick = {},
-                    label = { Text("${capturedImages.size} page${if (capturedImages.size == 1) "" else "s"} ready") }
+                Text(
+                    text = "${capturedImages.size} page${if (capturedImages.size == 1) "" else "s"}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.72f), CircleShape).padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
 
@@ -506,7 +508,7 @@ fun CameraScreen(
             ModalBottomSheet(onDismissRequest = { showSettingsSheet = false }) {
                 Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Camera setup", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Choose the frame and filter before capture.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+
                     Text("Aspect ratio", style = MaterialTheme.typography.titleMedium)
                     ScanAspect.entries.forEach { option ->
                         ListItem(

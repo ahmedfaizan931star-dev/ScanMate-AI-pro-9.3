@@ -33,17 +33,18 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
+import com.synthbyte.scanmate.ui.components.WorkspaceBar
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,23 +152,21 @@ fun ToolsScreen(
         )
     )
 
+    val search = rememberSaveable { mutableStateOf("") }
+    val query = search.value.trim()
+    val matches = sections.mapNotNull { section ->
+        val actions = section.actions.filter { tool ->
+            section.title.contains(query, true) || tool.title.contains(query, true) || tool.subtitle.contains(query, true)
+        }
+        if (actions.isEmpty()) null else section.copy(actions = actions)
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            LargeTopAppBar(
-                title = {
-                    Column {
-                        Text("Tools", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Every document action in one place",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Normal
-                        )
-                    }
-                },
-                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            WorkspaceBar(
+                title = { Text("Tools") },
+                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
             )
         }
     ) { padding ->
@@ -179,23 +178,19 @@ fun ToolsScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "tools_intro") {
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                OutlinedTextField(
+                    value = search.value,
+                    onValueChange = { search.value = it },
+                    label = { Text("Find a tool") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Fast actions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Choose the task first; ScanMate keeps the existing scanner, OCR, PDF, QR, vault and export flows unchanged.",
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
+                )
             }
-            sections.forEach { section ->
+            if (matches.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { Text("No matching tools. Try PDF, QR or camera.") }
+            }
+            matches.forEach { section ->
                 item(span = { GridItemSpan(maxLineSpan) }, key = "header_${section.title}") {
                     SectionHeader(section)
                 }
@@ -212,7 +207,6 @@ private fun SectionHeader(section: ToolSection) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(section.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            AssistChip(onClick = {}, label = { Text("${section.actions.size}") })
         }
         Text(section.subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }

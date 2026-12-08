@@ -24,8 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 
 @Composable
 fun HomeHeroCard(
@@ -40,33 +38,11 @@ fun HomeHeroCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    text = "QUICK START",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.16.em,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Capture a clean document in seconds",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 21.sp,
-                    lineHeight = 26.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Auto-crop, OCR, export and organize without changing your workflow.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                )
-            }
-
+            Text("New scan", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = onScan,
@@ -94,7 +70,7 @@ fun HomeHeroCard(
             }
 
             val summary = when {
-                documentCount == 0 -> "No documents yet · start with Scan or Import"
+                documentCount == 0 -> "Your library is empty"
                 documentCount == 1 -> "1 document · $pageCount page${if (pageCount == 1) "" else "s"}"
                 else -> "$documentCount documents · $pageCount pages"
             }

@@ -124,7 +124,7 @@ fun HomeDocumentSectionHeader(title: String, countLabel: String) {
 }
 
 @Composable
-fun DocumentRow(document: Document, page: Page?, onClick: () -> Unit, onFavorite: () -> Unit, onPin: () -> Unit) {
+fun DocumentRow(document: Document, page: Page?, query: String = "", onClick: () -> Unit, onFavorite: () -> Unit, onPin: () -> Unit) {
     val dateLabel = remember(document.updatedAt, document.timestamp) {
         SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(document.updatedAt.takeIf { it > 0 } ?: document.timestamp))
     }
@@ -138,7 +138,7 @@ fun DocumentRow(document: Document, page: Page?, onClick: () -> Unit, onFavorite
             if (page != null) {
                 AsyncImage(
                     model = page.imagePath,
-                    contentDescription = document.title,
+                    contentDescription = null,
                     modifier = Modifier.size(50.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
                     contentScale = ContentScale.Crop
                 )
@@ -147,6 +147,12 @@ fun DocumentRow(document: Document, page: Page?, onClick: () -> Unit, onFavorite
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(document.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val excerpt = remember(query, document.ocrText) {
+                    val text = document.ocrText.orEmpty()
+                    val hit = if (query.isBlank()) -1 else text.indexOf(query, ignoreCase = true)
+                    if (hit < 0) null else text.substring((hit - 20).coerceAtLeast(0), (hit + query.length + 60).coerceAtMost(text.length)).trim()
+                }
+                if (excerpt != null) Text(excerpt, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!document.ocrText.isNullOrBlank()) MiniBadge("OCR")
                     if (document.type.equals("PDF", ignoreCase = true)) MiniBadge("PDF")
@@ -156,10 +162,10 @@ fun DocumentRow(document: Document, page: Page?, onClick: () -> Unit, onFavorite
             }
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 IconButton(onClick = onFavorite) {
-                    Icon(if (document.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorite", tint = if (document.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(if (document.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = if (document.isFavorite) "Remove from favorites" else "Add to favorites", tint = if (document.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = onPin) {
-                    Icon(Icons.Default.PushPin, contentDescription = "Pin", tint = if (document.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Default.PushPin, contentDescription = if (document.isPinned) "Unpin document" else "Pin document", tint = if (document.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
